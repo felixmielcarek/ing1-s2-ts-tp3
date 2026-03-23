@@ -1,0 +1,1077 @@
+\documentclass[12pt,a4paper]{article}
+
+% Packages
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{amsmath}
+\usepackage{amsfonts}
+\usepackage{amssymb}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{geometry}
+\usepackage{fancyhdr}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{enumitem}
+
+% Configuration de la page
+\geometry{margin=2.5cm}
+\pagestyle{fancy}
+\fancyhf{}
+\rhead{TP3 - Signaux Sonar}
+\lhead{EPIGEP-FI-3-S2-USI-E01}
+\cfoot{\thepage}
+
+% Configuration des liens
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    filecolor=magenta,      
+    urlcolor=cyan,
+    citecolor=blue
+}
+
+% Configuration des listings MATLAB
+\lstdefinestyle{matlab}{
+    language=Matlab,
+    basicstyle=\small\ttfamily,
+    keywordstyle=\color{blue},
+    commentstyle=\color{green!60!black},
+    stringstyle=\color{orange},
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    stepnumber=1,
+    numbersep=8pt,
+    backgroundcolor=\color{gray!5},
+    frame=single,
+    breaklines=true,
+    breakatwhitespace=false,
+    tabsize=4,
+    showstringspaces=false,
+    extendedchars=true,
+    inputencoding=utf8,
+    literate=
+        {à}{{\'a}}1 {é}{{\'e}}1 {è}{{\`e}}1 {ê}{{\^e}}1 {ë}{{\"e}}1
+        {À}{{\'A}}1 {É}{{\'E}}1 {È}{{\`E}}1 {Ê}{{\^E}}1 {Ë}{{\"E}}1
+        {ù}{{\`u}}1 {û}{{\^u}}1 {ü}{{\"u}}1
+        {Ù}{{\`U}}1 {Û}{{\^U}}1 {Ü}{{\"U}}1
+        {ô}{{\^o}}1 {ö}{{\"o}}1
+        {Ô}{{\^O}}1 {Ö}{{\"O}}1
+        {î}{{\^i}}1 {ï}{{\"i}}1
+        {Î}{{\^I}}1 {Ï}{{\"I}}1
+        {ç}{{\c{c}}}1 {Ç}{{\c{C}}}1
+        {œ}{{\oe}}1 {Œ}{{\OE}}1
+        {æ}{{\ae}}1 {Æ}{{\AE}}1
+        {≈}{{$\approx$}}1
+}
+
+\lstset{style=matlab}
+
+% Commande pour les checkmarks
+\usepackage{pifont}
+\newcommand{\cmark}{\ding{51}}
+\newcommand{\xmark}{\ding{55}}
+
+\begin{document}
+
+% Page de titre
+\begin{titlepage}
+    \centering
+    \vspace*{2cm}
+    
+    {\huge\bfseries ESIEE Paris\par}
+    \vspace{0.5cm}
+    {\Large E3 - FI\par}
+    \vspace{2cm}
+    
+    {\Huge\bfseries Rapport de Travaux Pratiques 3\par}
+    \vspace{0.5cm}
+
+    {\Large Traitement du Signal\par}
+    \vspace{0.5cm}
+    {\large FFT et Analyse Spectrale\par}
+    \vspace{3cm}
+    
+    \begin{flushleft}
+        {\Large
+        \textbf{Auteur :} Félix MIELCAREK\par
+        \vspace{0.5cm}
+        \textbf{Destinataire :} Hassane MIMOUN - Philippe TOURON\par
+        \vspace{0.5cm}
+        \textbf{Date :} 23 mars 2026\par
+        }
+    \end{flushleft}
+    
+    \vfill
+    
+\end{titlepage}
+
+% Table des matières
+\tableofcontents
+\newpage
+
+% Introduction
+\section{Introduction}
+
+Le sonar (\textit{SOund Navigation And Ranging}) est une technique de détection sous-marine utilisée intensivement depuis la Seconde Guerre mondiale pour localiser les sous-marins, les obstacles et cartographier les fonds marins. Cette technologie repose sur l'émission d'une onde sonore et l'analyse de son écho après réflexion sur une cible.
+
+\subsection{Principe de fonctionnement}
+
+Le sonar actif fonctionne selon le principe suivant :
+
+\begin{enumerate}
+    \item \textbf{\'Emission} : Un transducteur émet une impulsion sonore (appelée "ping") de fréquence bien définie
+    \item \textbf{Propagation} : L'onde se propage dans l'eau à une vitesse caractéristique $c_{\text{eau}} \approx 1500$ m/s
+    \item \textbf{Réflexion} : L'onde rencontre une cible et est partiellement réfléchie
+    \item \textbf{Réception} : Le transducteur capte l'écho en retour
+    \item \textbf{Analyse} : Le traitement du signal permet d'extraire des informations sur la cible
+\end{enumerate}
+
+\subsection{Objectifs du TP}
+
+Ce travail pratique vise à exploiter deux enregistrements de signaux sonar réels (\texttt{sonar\_1.wav} et \texttt{sonar\_2.wav}) pour :
+
+\begin{itemize}
+    \item Caractériser les signaux émis et reçus (domaine temporel et fréquentiel)
+    \item Déterminer la distance entre l'émetteur et la cible
+    \item Détecter un éventuel déplacement de la cible et estimer sa vitesse par effet Doppler
+    \item Comprendre les méthodes d'analyse spectrale appliquées aux signaux sonar
+\end{itemize}
+
+\subsection{Rappels théoriques}
+
+\subsubsection{Calcul de distance}
+
+Le délai $\Delta t$ entre l'émission et la réception permet de calculer la distance $d$ :
+
+\begin{equation}
+    \boxed{d = \frac{c_{\text{eau}} \times \Delta t}{2}}
+\end{equation}
+
+Le facteur 2 provient de l'aller-retour de l'onde sonore.
+
+\subsubsection{Effet Doppler}
+
+Lorsque la cible est en mouvement par rapport à l'émetteur, la fréquence de l'écho $f_{\text{écho}}$ diffère de la fréquence d'émission $f_{\text{émission}}$. Pour une cible se déplaçant à la vitesse $v$ :
+
+\begin{equation}
+    \Delta f = f_{\text{écho}} - f_{\text{émission}} = \frac{2 v \cdot f_{\text{émission}}}{c_{\text{eau}}}
+\end{equation}
+
+D'où la vitesse de la cible :
+
+\begin{equation}
+    \boxed{v = \frac{\Delta f \times c_{\text{eau}}}{2 \times f_{\text{émission}}}}
+\end{equation}
+
+\begin{itemize}
+    \item Si $\Delta f > 0$ : la cible se rapproche (décalage vers les hautes fréquences)
+    \item Si $\Delta f < 0$ : la cible s'éloigne (décalage vers les basses fréquences)
+    \item Si $\Delta f = 0$ : la cible est immobile ou se déplace perpendiculairement
+\end{itemize}
+
+\newpage
+
+% Section A - Sonar 1
+\section{Analyse du signal sonar\_1.wav}
+
+\subsection{Chargement et caractéristiques du signal}
+
+\subsubsection{Commandes MATLAB}
+
+\begin{lstlisting}
+clear; close all;
+
+% Chargement du fichier audio
+[x, Fs] = audioread('sonar_1.wav');
+
+% Extraction de la voie mono
+xgauche = x(:,1);
+xdroite = x(:,2);
+xmono = (xgauche + xdroite) / 2;
+
+% Parametres temporels
+Ts = 1/Fs;                  % Période d'échantillonnage
+Nbx = length(xmono);        % Nombre d'échantillons
+Duree = Nbx * Ts;           % Durée totale du signal
+t = (0:Nbx-1) * Ts;         % Vecteur temps
+\end{lstlisting}
+
+\subsubsection{Caractéristiques extraites}
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{|l|c|}
+        \hline
+        \textbf{Paramètre} & \textbf{Valeur} \\
+        \hline
+        Fréquence d'échantillonnage $F_s$ & 48000 Hz \\
+        \hline
+        Nombre d'échantillons $N_{bx}$ & 156 719 \\
+        \hline
+        Durée totale du signal & 3.2650 s \\
+        \hline
+        Type de signal & Stéréo (2 canaux) \\
+        \hline
+    \end{tabular}
+    \caption{Paramètres du signal sonar\_1.wav}
+\end{table}
+
+\subsubsection{Nature des données}
+
+Le fichier \texttt{sonar\_1.wav} contient un enregistrement numérique d'un signal acoustique sous-marin :
+
+\begin{itemize}
+    \item \textbf{Format stéréo} : 2 voies (gauche/droite) contenant la même information
+    \item \textbf{Échantillonnage haute fréquence} : $F_s = 48$ kHz permet de capturer des ultrasons
+    \item \textbf{Structure temporelle} : Ping d'émission suivi d'un écho après un délai
+\end{itemize}
+
+\subsection{Détection de l'émission et de l'écho}
+
+\subsubsection{Méthodologie}
+
+L'observation du signal temporel complet révèle deux zones d'activité distinctes séparées par un silence :
+
+\begin{enumerate}
+    \item \textbf{Zone d'émission} : Début du signal → Signal de forte amplitude
+    \item \textbf{Zone de silence} : Propagation de l'onde vers la cible et retour
+    \item \textbf{Zone d'écho} : Réception du signal réfléchi → Amplitude plus faible
+\end{enumerate}
+
+\begin{figure}[H]
+    \centering
+    \fbox{\parbox{0.9\textwidth}{\centering\vspace{0.5cm}
+    \includegraphics[width=0.8\textwidth]{fig1.png}
+    \vspace{0.5cm}}}
+    \caption{Signal temporel complet de sonar\_1.wav avec identification des zones}
+    \label{fig:sonar1_complet}
+\end{figure}
+
+\subsubsection{Indices de segmentation}
+
+Après observation graphique et analyse manuelle :
+
+\begin{lstlisting}
+% Définition manuelle des indices
+debut_signal = 1;           % Début du signal complet
+fin_emission = 86190;       % Fin de la zone d'émission
+debut_echo = 86191;         % Début de la zone d'écho
+fin_echo = Nbx;             % Fin du signal
+
+% Extraction des sous-signaux
+signal_emission = xmono(debut_signal:fin_emission);
+signal_echo = xmono(debut_echo:fin_echo);
+
+% Vecteurs temps correspondants
+t_emission = (0:length(signal_emission)-1) * Ts;
+t_echo = (0:length(signal_echo)-1) * Ts;
+\end{lstlisting}
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{|l|c|c|}
+        \hline
+        \textbf{Zone} & \textbf{Indices} & \textbf{Durée} \\
+        \hline
+        \'Emission & 1 à 86190 & 1.7956 s \\
+        \hline
+        \'Echo & 86191 à 156719 & 1.4694 s \\
+        \hline
+    \end{tabular}
+    \caption{Segmentation temporelle du signal sonar\_1}
+\end{table}
+
+\subsection{Calcul de la distance}
+
+\subsubsection{Détermination du délai}
+
+Le délai entre le début de l'émission et le début de l'écho correspond au temps de propagation aller-retour :
+
+\begin{equation}
+    \Delta t = \frac{\text{debut\_echo} - \text{debut\_signal}}{F_s}
+\end{equation}
+
+\begin{lstlisting}
+% Calcul du délai
+delai = (debut_echo - debut_signal) / Fs;
+% Résultat : delai = 1.795625 s
+
+% Vitesse du son dans l'eau
+c_eau = 1500;  % m/s
+
+% Distance émetteur-cible
+distance = (c_eau * delai) / 2;
+% Résultat : distance = 1346.72 m
+\end{lstlisting}
+
+\subsubsection{Résultat}
+
+\begin{equation}
+    \boxed{d = \frac{1500 \times 1.795625}{2} = 1346.72 \text{ m}}
+\end{equation}
+
+La cible se trouve à une distance d'environ \textbf{1347 mètres} de l'émetteur sonar.
+
+\subsection{Analyse fréquentielle - Signal d'émission}
+
+\subsubsection{Application de la FFT}
+
+\begin{lstlisting}
+% Paramètres FFT
+Nfft = 2^nextpow2(length(signal_emission));  % Puissance de 2 supérieure
+xf_emission = fft(signal_emission, Nfft);
+
+% Spectre unilatéral (fréquences positives uniquement)
+xf_emission_pos = xf_emission(1:Nfft/2);
+
+% Axe fréquentiel
+freq = (0:Nfft/2-1) * (Fs/Nfft);
+
+% Recherche de la fréquence dominante
+[max_amplitude, idx_max] = max(abs(xf_emission_pos));
+freq_dominante_emission = freq(idx_max);
+% Résultat : freq_dominante_emission ≈ 1066.04 Hz
+\end{lstlisting}
+
+\begin{figure}[H]
+    \centering
+    \fbox{\parbox{0.9\textwidth}{\centering\vspace{0.5cm}
+    \includegraphics[width=0.8\textwidth]{fig2.png}
+    \vspace{0.5cm}}}
+    \caption{Spectre fréquentiel du signal d'émission de sonar\_1}
+    \label{fig:fft_emission_sonar1}
+\end{figure}
+
+\subsubsection{Caractéristiques de l'émission}
+
+\begin{itemize}
+    \item \textbf{Fréquence porteuse} : $f_{\text{émission}} \approx 1066$ Hz
+    \item \textbf{Type de signal} : Impulsion modulée (ping)
+    \item \textbf{Bande passante} : Spectre concentré autour de 1066 Hz (signal quasi-monochromatique)
+\end{itemize}
+
+\subsection{Analyse fréquentielle - Signal d'écho}
+
+\subsubsection{FFT de l'écho}
+
+\begin{lstlisting}
+% Paramètres FFT pour l'écho
+Nfft_echo = 2^nextpow2(length(signal_echo));
+xf_echo = fft(signal_echo, Nfft_echo);
+
+% Spectre unilatéral
+xf_echo_pos = xf_echo(1:Nfft_echo/2);
+
+% Axe fréquentiel
+freq_echo = (0:Nfft_echo/2-1) * (Fs/Nfft_echo);
+
+% Recherche de la fréquence dominante
+[max_amplitude_echo, idx_max_echo] = max(abs(xf_echo_pos));
+freq_dominante_echo = freq_echo(idx_max_echo);
+% Résultat : freq_dominante_echo ≈ 1064.94 Hz
+\end{lstlisting}
+
+\begin{figure}[H]
+    \centering
+    \fbox{\parbox{0.9\textwidth}{\centering\vspace{0.5cm}
+    \includegraphics[width=0.8\textwidth]{fig3.png}
+    \vspace{0.5cm}}}
+    \caption{Spectre fréquentiel du signal d'écho de sonar\_1}
+    \label{fig:fft_echo_sonar1}
+\end{figure}
+
+\subsubsection{Comparaison émission/écho}
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{|l|c|c|}
+        \hline
+        \textbf{Caractéristique} & \textbf{\'Emission} & \textbf{\'Echo} \\
+        \hline
+        Fréquence dominante & 1066.04 Hz & 1064.94 Hz \\
+        \hline
+        Amplitude temporelle & Forte & Atténuée \\
+        \hline
+        Forme spectrale & Pic étroit & Pic étroit \\
+        \hline
+    \end{tabular}
+    \caption{Comparaison des caractéristiques émission/écho pour sonar\_1}
+\end{table}
+
+\subsubsection{Observations}
+
+\begin{itemize}
+    \item \textbf{Fréquences très proches} : $f_{\text{émission}} = 1066.04$ Hz, $f_{\text{écho}} = 1064.94$ Hz
+    \item \textbf{Atténuation de l'amplitude temporelle} : L'écho est significativement plus faible (pertes lors de la propagation et de la réflexion)
+    \item \textbf{Léger décalage Doppler} : $\Delta f = -1.10$ Hz (décalage vers les basses fréquences)
+\end{itemize}
+
+\subsection{Détection de vitesse par effet Doppler}
+
+\subsubsection{Calcul du décalage fréquentiel}
+
+\begin{lstlisting}
+% Décalage de fréquence
+delta_freq = freq_dominante_echo - freq_dominante_emission;
+% Résultat : delta_freq = -1.10 Hz
+
+% Calcul de la vitesse
+vitesse = abs(delta_freq * c_eau) / (2 * freq_dominante_emission);
+% Résultat : vitesse = 0.77 m/s
+
+% Détermination du sens
+if delta_freq < 0
+    direction = 's\'éloigne';
+else
+    direction = 's\'approche';
+end
+\end{lstlisting}
+
+\subsubsection{Résultat}
+
+\begin{equation}
+    \boxed{v = \frac{|-1.10| \times 1500}{2 \times 1066.04} \approx 0.77 \text{ m/s}}
+\end{equation}
+
+\textbf{Conclusion} : La cible détectée par sonar\_1 se déplace à une vitesse de \textbf{0.77 m/s} (environ 2.8 km/h) et \textbf{s'éloigne} de l'émetteur (décalage négatif vers les basses fréquences).
+
+\newpage
+
+% Section B - Sonar 2
+\section{Analyse du signal sonar\_2.wav}
+
+\subsection{Chargement et caractéristiques}
+
+\begin{lstlisting}
+% Chargement du second fichier
+[x2, Fs2] = audioread('sonar_2.wav');
+
+% Extraction mono
+xmono2 = (x2(:,1) + x2(:,2)) / 2;
+
+% Paramètres temporels
+Ts2 = 1/Fs2;
+Nbx2 = length(xmono2);
+Duree2 = Nbx2 * Ts2;
+t2 = (0:Nbx2-1) * Ts2;
+\end{lstlisting}
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{|l|c|}
+        \hline
+        \textbf{Paramètre} & \textbf{Valeur} \\
+        \hline
+        Fréquence d'échantillonnage $F_s$ & 48000 Hz \\
+        \hline
+        Nombre d'échantillons & 156 719 \\
+        \hline
+        Durée totale & 3.2650 s \\
+        \hline
+    \end{tabular}
+    \caption{Paramètres du signal sonar\_2.wav}
+\end{table}
+
+Les paramètres d'acquisition sont identiques à ceux de sonar\_1.wav.
+
+\subsection{Détection de l'émission et de l'écho}
+
+\subsubsection{Indices de segmentation}
+
+\begin{lstlisting}
+% Définition manuelle des indices pour sonar_2
+debut_signal2 = 1;
+fin_emission2 = 86190;      % Même durée d'émission
+debut_echo2 = 86191;
+fin_echo2 = Nbx2;
+
+% Extraction des signaux
+signal_emission2 = xmono2(debut_signal2:fin_emission2);
+signal_echo2 = xmono2(debut_echo2:fin_echo2);
+
+% Vecteurs temps
+t_emission2 = (0:length(signal_emission2)-1) * Ts2;
+t_echo2 = (0:length(signal_echo2)-1) * Ts2;
+\end{lstlisting}
+
+\begin{figure}[H]
+    \centering
+    \fbox{\parbox{0.9\textwidth}{\centering\vspace{0.5cm}
+    \includegraphics[width=0.8\textwidth]{fig4.png}
+    \vspace{0.5cm}}}
+    \caption{Signal temporel complet de sonar\_2.wav}
+    \label{fig:sonar2_complet}
+\end{figure}
+
+\subsection{Calcul de la distance}
+
+\begin{lstlisting}
+% Délai émission-écho
+delai2 = (debut_echo2 - debut_signal2) / Fs2;
+% Résultat : delai2 = 1.795625 s
+
+% Distance
+distance2 = (c_eau * delai2) / 2;
+% Résultat : distance2 = 1346.72 m
+\end{lstlisting}
+
+\begin{equation}
+    \boxed{d_2 = \frac{1500 \times 1.795625}{2} = 1346.72 \text{ m}}
+\end{equation}
+
+La cible du signal sonar\_2 se trouve également à environ \textbf{1347 mètres} de l'émetteur.
+
+\subsection{Analyse fréquentielle}
+
+\subsubsection{Spectre du signal d'émission}
+
+\begin{lstlisting}
+% FFT de l'émission
+Nfft2 = 2^nextpow2(length(signal_emission2));
+xf_emission2 = fft(signal_emission2, Nfft2);
+xf_emission2_pos = xf_emission2(1:Nfft2/2);
+freq2 = (0:Nfft2/2-1) * (Fs2/Nfft2);
+
+% Fréquence dominante
+[~, idx_max_em2] = max(abs(xf_emission2_pos));
+freq_dominante_emission2 = freq2(idx_max_em2);
+% Résultat : freq_dominante_emission2 ≈ 1066.04 Hz
+\end{lstlisting}
+
+\begin{figure}[H]
+    \centering
+    \fbox{\parbox{0.9\textwidth}{\centering\vspace{0.5cm}
+    \includegraphics[width=0.8\textwidth]{fig5.png}
+    \vspace{0.5cm}}}
+    \caption{Spectre fréquentiel de l'émission de sonar\_2}
+    \label{fig:fft_emission_sonar2}
+\end{figure}
+
+\subsubsection{Spectre du signal d'écho}
+
+\begin{lstlisting}
+% FFT de l'écho
+Nfft2_echo = 2^nextpow2(length(signal_echo2));
+xf_echo2 = fft(signal_echo2, Nfft2_echo);
+xf_echo2_pos = xf_echo2(1:Nfft2_echo/2);
+freq2_echo = (0:Nfft2_echo/2-1) * (Fs2/Nfft2_echo);
+
+% Fréquence dominante de l'écho
+[~, idx_max_echo2] = max(abs(xf_echo2_pos));
+freq_dominante_echo2 = freq2_echo(idx_max_echo2);
+% Résultat : freq_dominante_echo2 ≈ 1075.20 Hz
+\end{lstlisting}
+
+\begin{figure}[H]
+    \centering
+    \fbox{\parbox{0.9\textwidth}{\centering\vspace{0.5cm}
+    \includegraphics[width=0.8\textwidth]{fig6.png}
+    \vspace{0.5cm}}}
+    \caption{Spectre fréquentiel de l'écho de sonar\_2}
+    \label{fig:fft_echo_sonar2}
+\end{figure}
+
+\subsubsection{Comparaison et observations}
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{|l|c|c|}
+        \hline
+        \textbf{Caractéristique} & \textbf{\'Emission} & \textbf{\'Echo} \\
+        \hline
+        Fréquence dominante & 1066.04 Hz & 1075.20 Hz \\
+        \hline
+        Décalage fréquentiel & \multicolumn{2}{c|}{$\Delta f = +9.16$ Hz} \\
+        \hline
+    \end{tabular}
+    \caption{Comparaison des fréquences pour sonar\_2}
+\end{table}
+
+\textbf{Observation majeure} : Un décalage fréquentiel significatif de \textbf{+9.16 Hz} est observé entre l'émission et l'écho, indiquant un effet Doppler.
+
+\subsection{Détection de vitesse par effet Doppler}
+
+\subsubsection{Calcul de la vitesse}
+
+\begin{lstlisting}
+% Décalage de fréquence
+delta_freq2 = freq_dominante_echo2 - freq_dominante_emission2;
+% Résultat : delta_freq2 = +9.16 Hz
+
+% Calcul de la vitesse
+vitesse2 = (delta_freq2 * c_eau) / (2 * freq_dominante_emission2);
+% Résultat : vitesse2 ≈ 6.44 m/s
+\end{lstlisting}
+
+\subsubsection{Résultat}
+
+\begin{equation}
+    \boxed{v = \frac{9.16 \times 1500}{2 \times 1066.04} = \frac{13740}{2132.08} \approx 6.44 \text{ m/s}}
+\end{equation}
+
+\subsubsection{Interprétation}
+
+\begin{itemize}
+    \item \textbf{Vitesse} : $v \approx 6.44$ m/s $\approx 23.2$ km/h
+    \item \textbf{Décalage positif} ($\Delta f > 0$) : La fréquence de l'écho est plus élevée que celle de l'émission
+    \item \textbf{Sens du mouvement} : La cible \textbf{se rapproche} de l'émetteur sonar
+\end{itemize}
+
+\textbf{Conclusion} : La cible détectée par sonar\_2 se déplace à une vitesse d'environ \textbf{6.44 m/s (23.2 km/h) vers l'émetteur}.
+
+\newpage
+
+% Section C - Méthodologie
+\section{Méthodologie et choix techniques}
+
+\subsection{Paramètres de la FFT}
+
+\subsubsection{Choix du nombre de points}
+
+\begin{lstlisting}
+Nfft = 2^nextpow2(length(signal));
+\end{lstlisting}
+
+Cette formule garantit que $N_{\text{fft}}$ est une puissance de 2 immédiatement supérieure ou égale au nombre d'échantillons :
+
+\begin{itemize}
+    \item \textbf{Optimisation} : L'algorithme FFT est optimal pour $N = 2^k$
+    \item \textbf{Complexité} : $O(N \log N)$ au lieu de $O(N^2)$ pour la TFD directe
+    \item \textbf{Résolution} : Utilisation de tous les échantillons disponibles
+\end{itemize}
+
+Pour sonar\_1 et sonar\_2 :
+\begin{itemize}
+    \item Émission : $N_{\text{échantillons}} = 86190$ → $N_{\text{fft}} = 2^{17} = 131072$
+    \item Écho : $N_{\text{échantillons}} = 70529$ → $N_{\text{fft}} = 2^{17} = 131072$
+\end{itemize}
+
+\subsubsection{Résolution fréquentielle}
+
+La résolution fréquentielle dépend de $F_s$ et $N_{\text{fft}}$ :
+
+\begin{equation}
+    \Delta f = \frac{F_s}{N_{\text{fft}}} = \frac{48000}{131072} \approx 0.37 \text{ Hz}
+\end{equation}
+
+Cette résolution est \textbf{largement suffisante} pour :
+\begin{itemize}
+    \item Détecter la fréquence porteuse de 1066 Hz avec précision
+    \item Mesurer le décalage Doppler de 9.16 Hz dans sonar\_2
+    \item Distinguer des composantes fréquentielles proches
+\end{itemize}
+
+\subsubsection{Spectre unilatéral}
+
+Seules les fréquences positives (0 à $F_s/2$) sont affichées :
+
+\begin{lstlisting}
+xf_pos = xf(1:Nfft/2);
+freq = (0:Nfft/2-1) * (Fs/Nfft);
+\end{lstlisting}
+
+Justification :
+\begin{itemize}
+    \item Les signaux réels ont un spectre \textbf{symétrique} en amplitude
+    \item La partie négative ($F_s/2$ à $F_s$) est redondante
+    \item Affichage plus clair et interprétation plus simple
+    \item Respect du critère de Nyquist : $f_{\max} = F_s/2$
+\end{itemize}
+
+\subsection{Calcul de distance : interprétation physique}
+
+\subsubsection{Chronologie de la propagation}
+
+\begin{enumerate}
+    \item \textbf{$t = 0$} : Émission du ping sonore
+    \item \textbf{$t = d/c$} : L'onde atteint la cible (distance $d$)
+    \item \textbf{$t = d/c$} : Réflexion sur la cible (instantanée)
+    \item \textbf{$t = 2d/c$} : Retour de l'écho à l'émetteur
+\end{enumerate}
+
+\subsubsection{Formule de la distance}
+
+Le délai mesuré correspond au temps aller-retour :
+
+\begin{equation}
+    \Delta t = \frac{2d}{c_{\text{eau}}}
+\end{equation}
+
+D'où :
+
+\begin{equation}
+    \boxed{d = \frac{c_{\text{eau}} \times \Delta t}{2}}
+\end{equation}
+
+\subsubsection{Vitesse du son dans l'eau}
+
+La valeur $c_{\text{eau}} = 1500$ m/s est une approximation standard :
+
+\begin{itemize}
+    \item \textbf{Eau de mer} : $c \approx 1500$ à $1540$ m/s (selon température et salinité)
+    \item \textbf{Eau douce} : $c \approx 1480$ à $1500$ m/s
+    \item \textbf{Température} : $c$ augmente d'environ 3 m/s par degré Celsius
+    \item \textbf{Pression} : Influence marginale en profondeur raisonnable
+\end{itemize}
+
+Pour une mesure précise, il faudrait connaître les conditions d'acquisition (température, salinité, profondeur).
+
+\subsection{Effet Doppler : interprétation physique}
+
+\subsubsection{Principe du double décalage}
+
+Dans le cas d'un sonar actif, l'effet Doppler intervient \textbf{deux fois} :
+
+\begin{enumerate}
+    \item \textbf{À l'aller} : La cible en mouvement perçoit une fréquence décalée
+    \item \textbf{Au retour} : L'émetteur reçoit l'écho avec un second décalage
+\end{enumerate}
+
+Ce double effet explique le facteur 2 dans la formule :
+
+\begin{equation}
+    \Delta f = \frac{2 v f_{\text{émission}}}{c_{\text{eau}}}
+\end{equation}
+
+\subsubsection{Signe du décalage}
+
+\begin{itemize}
+    \item \textbf{$\Delta f > 0$ (décalage vers le bleu)} : $f_{\text{écho}} > f_{\text{émission}}$
+    \begin{itemize}
+        \item La cible se rapproche
+        \item Compression des ondes sonores
+        \item Exemple : sonar\_2.wav avec $\Delta f = +40$ Hz
+    \end{itemize}
+    
+    \item \textbf{$\Delta f < 0$ (décalage vers le rouge)} : $f_{\text{écho}} < f_{\text{émission}}$
+    \begin{itemize}
+        \item La cible s'éloigne
+        \item Étirement des ondes sonores
+    \end{itemize}
+    
+    \item \textbf{$\Delta f = 0$ (pas de décalage)} : $f_{\text{écho}} = f_{\text{émission}}$
+    \begin{itemize}
+        \item Cible immobile
+        \item OU mouvement perpendiculaire (pas de composante radiale)
+        \item Exemple : sonar\_1.wav
+    \end{itemize}
+\end{itemize}
+
+\subsubsection{Limites de la méthode}
+
+\begin{itemize}
+    \item Seule la \textbf{composante radiale} de la vitesse est mesurée
+    \item Un mouvement tangentiel n'est pas détecté
+    \item La résolution en vitesse dépend de la résolution fréquentielle
+    \item Les faibles vitesses peuvent être difficiles à distinguer du bruit
+\end{itemize}
+
+\newpage
+
+% Section D - Contexte historique
+\section{Contexte historique : analyse des signaux sonar pendant la Seconde Guerre mondiale}
+
+\subsection{La FFT existait-elle pendant la Seconde Guerre mondiale ?}
+
+\subsubsection{Réponse}
+
+\textbf{Non.} L'algorithme FFT (\textit{Fast Fourier Transform}) dans sa forme moderne a été publié en \textbf{1965} par James Cooley et John Tukey, soit 20 ans après la fin de la Seconde Guerre mondiale.
+
+\subsubsection{Chronologie historique}
+
+\begin{itemize}
+    \item \textbf{1807} : Joseph Fourier développe la théorie de l'analyse harmonique
+    \item \textbf{Début XX\textsuperscript{e}} : Transformée de Fourier Discrète (TFD) connue théoriquement
+    \item \textbf{1939-1945} : Seconde Guerre mondiale, développement intensif du sonar
+    \item \textbf{1965} : Publication de l'algorithme FFT par Cooley et Tukey
+    \item \textbf{Années 1970-80} : Généralisation de la FFT avec l'essor des ordinateurs
+\end{itemize}
+
+\subsubsection{Pourquoi la FFT n'était pas utilisée ?}
+
+La TFD était connue, mais son calcul direct nécessite :
+
+\begin{equation}
+    \text{Complexité} = O(N^2)
+\end{equation}
+
+Pour un signal de quelques secondes échantillonné à haute fréquence :
+\begin{itemize}
+    \item $N = 10000$ échantillons → $10^8$ opérations
+    \item Impossible à calculer en temps réel avec les moyens de l'époque
+    \item Même le calcul différé aurait pris des heures avec des calculateurs mécaniques
+\end{itemize}
+
+La FFT réduit la complexité à $O(N \log N)$, rendant le calcul \textbf{100 à 1000 fois plus rapide}.
+
+\subsection{Méthodes d'analyse pendant la Seconde Guerre mondiale}
+
+\subsubsection{Absence d'analyse numérique}
+
+Les ordinateurs numériques n'existaient pratiquement pas :
+\begin{itemize}
+    \item ENIAC (premier ordinateur électronique) : 1945 (fin de la guerre)
+    \item Machines électromécaniques volumineuses et lentes
+    \item Impossibilité de traiter des signaux en temps réel
+\end{itemize}
+
+\subsubsection{Méthodes analogiques utilisées}
+
+\textbf{1. Détection acoustique humaine :}
+
+\begin{itemize}
+    \item Opérateurs au casque écoutant directement les échos
+    \item Formation de l'oreille humaine pour distinguer :
+    \begin{itemize}
+        \item Le ping d'émission de son écho
+        \item La direction de la cible (sonar directionnel)
+        \item Le type de cible par la "signature acoustique"
+    \end{itemize}
+    \item Estimation du délai par chronométrage manuel
+    \item Très dépendant de l'expérience de l'opérateur
+\end{itemize}
+
+\textbf{2. \'Ecran cathodique (A-Scope) :}
+
+\begin{itemize}
+    \item Affichage de l'amplitude en fonction du temps
+    \item Visualisation directe du ping et de l'écho
+    \item Mesure visuelle du délai sur l'écran
+    \item Calcul manuel ou avec règle à calcul : $d = \frac{c \times \Delta t}{2}$
+    \item \textbf{Pas d'analyse fréquentielle en temps réel}
+\end{itemize}
+
+\textbf{3. Filtres analogiques :}
+
+\begin{itemize}
+    \item Circuits électroniques (résistances, condensateurs, inductances)
+    \item Filtrage passe-bande autour de la fréquence d'émission
+    \item Amplification sélective pour améliorer le rapport signal/bruit
+    \item Détection d'enveloppe pour extraire l'amplitude
+\end{itemize}
+
+\textbf{4. Corrélateurs mécaniques :}
+
+\begin{itemize}
+    \item Dispositifs électromécaniques pour comparer le signal émis et reçu
+    \item Détection de similarité par des méthodes analogiques
+    \item Très limités comparés aux méthodes numériques modernes
+\end{itemize}
+
+\subsubsection{Détection du mouvement (Doppler)}
+
+\textbf{Méthodes qualitatives :}
+
+\begin{itemize}
+    \item \textbf{Appréciation auditive} : Opérateurs entraînés détectaient un changement de tonalité
+    \begin{itemize}
+        \item Écho plus aigu → cible qui se rapproche
+        \item Écho plus grave → cible qui s'éloigne
+    \end{itemize}
+    
+    \item \textbf{Battements} : Si l'écho était mélangé avec le signal d'émission :
+    \begin{itemize}
+        \item Fréquence de battement $f_b = |f_{\text{écho}} - f_{\text{émission}}|$
+        \item Audible directement (exemple : $f_b = 40$ Hz → son grave perceptible)
+        \item Mesure de la fréquence de battement pour estimer la vitesse
+    \end{itemize}
+    
+    \item \textbf{Analyseurs de fréquence analogiques} :
+    \begin{itemize}
+        \item Bancs de filtres réglés à différentes fréquences
+        \item Détection de l'énergie dans chaque bande
+        \item Équivalent analogique très rudimentaire d'un spectrogramme
+    \end{itemize}
+\end{itemize}
+
+\subsection{Évolution technologique}
+
+\subsubsection{Années 1960-70 : Révolution numérique}
+
+\begin{itemize}
+    \item \textbf{1965} : Publication de la FFT → traitement spectral en temps réel devient possible
+    \item \textbf{Début 1970} : Premiers sonars numériques avec processeurs dédiés
+    \item \textbf{Miniaturisation} : Composants électroniques intégrés remplacent les tubes à vide
+\end{itemize}
+
+\subsubsection{Années 1980-2000 : Perfectionnement}
+
+\begin{itemize}
+    \item \textbf{Traitement du signal avancé} : Filtrage adaptatif, correction Doppler automatique
+    \item \textbf{Sonar multifaisceaux} : Imagerie 3D des fonds marins
+    \item \textbf{Classification automatique} : Reconnaissance du type de cible par réseaux de neurones
+\end{itemize}
+
+\subsubsection{Aujourd'hui : Intelligence artificielle}
+
+\begin{itemize}
+    \item \textbf{IA et apprentissage automatique} : Détection de motifs complexes
+    \item \textbf{Fusion de données} : Intégration GPS, IMU, cartographie
+    \item \textbf{Sonar synthétique} : Résolution comparable à l'imagerie optique
+    \item \textbf{Traitement distribué} : Cloud computing pour traitement massif
+\end{itemize}
+
+\subsection{Conclusion sur l'évolution historique}
+
+La Seconde Guerre mondiale a vu le développement intensif du sonar, mais avec des moyens exclusivement \textbf{analogiques et humains} :
+
+\begin{itemize}
+    \item Oreille humaine comme analyseur spectral
+    \item Oscilloscopes pour visualisation temporelle
+    \item Estimation manuelle des distances
+    \item Détection qualitative de mouvements
+\end{itemize}
+
+L'avènement de la FFT (1965) et des ordinateurs numériques a révolutionné l'analyse des signaux sonar, permettant :
+
+\begin{itemize}
+    \item Analyse spectrale précise et automatique
+    \item Détection quantitative de l'effet Doppler
+    \item Classification automatique des cibles
+    \item Performances accrues d'un facteur 100 à 1000
+\end{itemize}
+
+Les méthodes que nous utilisons dans ce TP (FFT, calculs automatiques, visualisations numériques) n'étaient tout simplement \textbf{pas disponibles} il y a 80 ans. Les opérateurs sonar de l'époque devaient compter sur leur expérience, leur entraînement et des instruments analogiques rudimentaires pour accomplir des tâches que nous effectuons aujourd'hui en quelques millisecondes.
+
+\newpage
+
+% Conclusion générale
+\section{Conclusion générale}
+
+Ce travail pratique sur l'analyse de signaux sonar réels a permis d'explorer les principes fondamentaux de la détection acoustique sous-marine et d'appliquer les outils modernes du traitement du signal numérique.
+
+\subsection{Synthèse des résultats obtenus}
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{|l|c|c|}
+        \hline
+        \textbf{Paramètre} & \textbf{sonar\_1.wav} & \textbf{sonar\_2.wav} \\
+        \hline
+        Distance de la cible & 1346.72 m & 1346.72 m \\
+        \hline
+        Fréquence émission & 1066.04 Hz & 1066.04 Hz \\
+        \hline
+        Fréquence écho & 1064.94 Hz & 1075.20 Hz \\
+        \hline
+        Décalage Doppler ($\Delta f$) & -1.10 Hz & +9.16 Hz \\
+        \hline
+        Vitesse de la cible & 0.77 m/s & 6.44 m/s \\
+        \hline
+        Vitesse (km/h) & 2.8 km/h & 23.2 km/h \\
+        \hline
+        Direction & Éloignement & Approche \\
+        \hline
+    \end{tabular}
+    \caption{Récapitulatif des résultats pour les deux signaux sonar}
+\end{table}
+
+\subsubsection{Signal sonar\_1.wav}
+
+\begin{itemize}
+    \item \textbf{Distance de la cible} : $d = 1346.72$ m
+    \item \textbf{Fréquence d'émission} : $f_{\text{émission}} = 1066.04$ Hz
+    \item \textbf{Fréquence de l'écho} : $f_{\text{écho}} = 1064.94$ Hz
+    \item \textbf{Décalage Doppler} : $\Delta f = -1.10$ Hz
+    \item \textbf{Vitesse de la cible} : $v = 0.77$ m/s (cible en éloignement)
+    \item \textbf{Conclusion} : Détection d'une cible mobile lente s'éloignant à 1347 mètres
+\end{itemize}
+
+\subsubsection{Signal sonar\_2.wav}
+
+\begin{itemize}
+    \item \textbf{Distance de la cible} : $d = 1346.72$ m (même distance initiale)
+    \item \textbf{Fréquence d'émission} : $f_{\text{émission}} = 1066.04$ Hz
+    \item \textbf{Fréquence de l'écho} : $f_{\text{écho}} = 1075.20$ Hz
+    \item \textbf{Décalage Doppler} : $\Delta f = +9.16$ Hz
+    \item \textbf{Vitesse de la cible} : $v = 6.44$ m/s $\approx 23.2$ km/h
+    \item \textbf{Sens du mouvement} : La cible se rapproche de l'émetteur
+    \item \textbf{Conclusion} : Détection d'une cible mobile (probablement un sous-marin ou un navire)
+\end{itemize}
+
+\subsection{Enseignements clés}
+
+\subsubsection{Mesure de distance par chronométrie}
+
+La méthode de calcul de distance par mesure du délai aller-retour est :
+
+\begin{itemize}
+    \item \textbf{Simple} : Formule directe $d = \frac{c_{\text{eau}} \times \Delta t}{2}$
+    \item \textbf{Précise} : Limitée principalement par la résolution temporelle ($T_s = 20.8$ µs)
+    \item \textbf{Robuste} : Peu sensible au bruit si l'écho est identifiable
+    \item \textbf{Universelle} : Principe utilisé depuis les origines du sonar jusqu'à aujourd'hui
+\end{itemize}
+
+La fréquence d'échantillonnage ($F_s = 48$ kHz) permet une résolution spatiale de :
+
+\begin{equation}
+    \Delta d = \frac{c_{\text{eau}} \times T_s}{2} = \frac{1500 \times 20.8 \times 10^{-6}}{2} \approx 15.6 \text{ mm}
+\end{equation}
+
+\subsubsection{Détection de mouvement par effet Doppler}
+
+L'analyse fréquentielle par FFT a permis de :
+
+\begin{itemize}
+    \item \textbf{Détecter un décalage} de 9.16 Hz entre émission et écho (sonar\_2)
+    \item \textbf{Calculer une vitesse} de 6.44 m/s avec la formule de Doppler
+    \item \textbf{Déterminer le sens} du mouvement (rapprochement pour $\Delta f > 0$)
+    \item \textbf{Distinguer} une cible immobile d'une cible mobile (sonar\_1 : léger éloignement)
+\end{itemize}
+
+Cette méthode repose entièrement sur l'analyse spectrale, impossible sans la FFT.
+
+\subsubsection{Importance de l'analyse spectrale}
+
+La FFT est l'outil fondamental qui permet :
+
+\begin{itemize}
+    \item De transformer un signal temporel complexe en spectre fréquentiel interprétable
+    \item D'identifier précisément les fréquences porteuses
+    \item De mesurer des décalages fréquentiels minimes (9.16 Hz sur 1066 Hz $\approx$ 0.86\%)
+    \item De distinguer différentes composantes fréquentielles (signatures acoustiques)
+\end{itemize}
+
+Avec une résolution de $\Delta f \approx 0.37$ Hz, la FFT offre une précision largement suffisante pour détecter l'effet Doppler dans des conditions réalistes.
+
+\subsection{Perspectives et applications}
+
+\subsubsection{Applications du sonar actuel}
+
+Les principes étudiés dans ce TP trouvent des applications dans de nombreux domaines :
+
+\begin{itemize}
+    \item \textbf{Marine militaire} : Détection de sous-marins, navigation sous-marine
+    \item \textbf{Marine civile} : Sécurité de la navigation, évitement d'obstacles
+    \item \textbf{Océanographie} : Cartographie des fonds marins, étude de la bathymétrie
+    \item \textbf{P\^eche} : Détection de bancs de poissons
+    \item \textbf{Exploration pétrolière} : Géophysique sous-marine
+    \item \textbf{Biologie marine} : \'Etude des mammifères marins (cétacés)
+    \item \textbf{Médecine} : \'Echographie médicale (même principe physique)
+\end{itemize}
+
+\subsubsection{Techniques avancées}
+
+Au-delà de ce TP introductif, les sonars modernes utilisent :
+
+\begin{itemize}
+    \item \textbf{Sonar multifaisceaux} : Émission/réception sur plusieurs directions simultanées
+    \item \textbf{Imagerie acoustique} : Reconstruction 3D de l'environnement sous-marin
+    \item \textbf{Filtrage adaptatif} : Amélioration du rapport signal/bruit en temps réel
+    \item \textbf{Compression d'impulsion} : Signaux chirp pour améliorer résolution et portée
+    \item \textbf{Classification automatique} : Intelligence artificielle pour reconnaissance de cibles
+    \item \textbf{Holographie acoustique} : Techniques d'imagerie haute résolution
+\end{itemize}
+
+\subsection{Conclusion finale}
+
+Ce travail pratique illustre parfaitement la puissance du traitement numérique du signal appliqué à un problème concret de détection acoustique. Les outils modernes (échantillonnage haute fréquence, FFT, calculs automatiques) permettent d'extraire des informations précises (distance, vitesse, direction) à partir de simples enregistrements audio.
+
+La comparaison avec les méthodes historiques souligne le chemin parcouru : ce qui nécessitait des heures d'analyse manuelle et l'expertise d'opérateurs entraînés peut aujourd'hui être réalisé en quelques millisecondes par un simple programme MATLAB.
+
+Cette évolution technologique continue : intelligence artificielle, traitement distribué, fusion multi-capteurs et techniques d'imagerie acoustique avancées repoussent constamment les limites de la détection sous-marine, ouvrant de nouvelles perspectives pour l'exploration océanographique, la navigation autonome et la compréhension de l'environnement marin.
+
+\end{document}
